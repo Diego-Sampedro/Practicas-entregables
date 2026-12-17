@@ -3,6 +3,7 @@ package es.dam.psp.ut2.practicas
 import kotlin.concurrent.thread
 import kotlin.random.Random
 import kotlin.time.measureTime
+import java.util.concurrent.locks.ReentrantLock
 
 /**
  * Práctica 2 · Banco concurrente. Código de partida: sigue los TODO (letras del enunciado).
@@ -19,7 +20,9 @@ import kotlin.time.measureTime
  */
 
 // TODO d: añade a cada cuenta su propio ReentrantLock (val lock = ReentrantLock()).
-class Cuenta(val id: Int, var saldo: Long)
+class Cuenta(val id: Int, var saldo: Long) {
+    val lock = ReentrantLock()
+}
 
 class Banco(nCuentas: Int, saldoInicial: Long) {
     val cuentas = List(nCuentas) { Cuenta(it, saldoInicial) }
@@ -31,9 +34,27 @@ class Banco(nCuentas: Int, saldoInicial: Long) {
      * TODO d: versión con lock() del origen y tryLock() del destino; si falla, suelta y reintenta.
      */
     fun transferir(origen: Cuenta, destino: Cuenta, cantidad: Long) {
-        if (origen.saldo >= cantidad) {
-            origen.saldo -= cantidad
-            destino.saldo += cantidad
+
+        while (true) {
+            origen.lock.lock()
+
+            try {
+                if (destino.lock.tryLock()) {
+                    try {
+                        if (origen.saldo >= cantidad) {
+                            origen.saldo -= cantidad
+                            destino.saldo += cantidad
+                        }
+                        return
+                    } finally {
+                        destino.lock.unlock()
+                    }
+                }
+            } finally {
+                origen.lock.unlock()
+            }
+
+            Thread.yield()
         }
     }
 
