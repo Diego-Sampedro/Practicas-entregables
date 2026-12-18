@@ -25,7 +25,7 @@ data class Recuento(val fichero: String, val lineas: Long, val palabras: Long)
  */
 fun contar(
     fichero: File,
-    frecuencias: MutableMap<String, Long>
+    frecuencias: ConcurrentHashMap<String, Long>
 ): Recuento {
 
     var lineas = 0L
@@ -45,8 +45,7 @@ fun contar(
 
             val clave = palabra.lowercase()
 
-            frecuencias[clave] =
-                (frecuencias[clave] ?: 0L) + 1L
+            frecuencias.merge(clave, 1L, Long::plus)
         }
     }
 
@@ -60,7 +59,7 @@ fun contar(
 fun procesar(
     ficheros: List<File>,
     hilos: Int,
-    frecuencias: MutableMap<String, Long>
+    frecuencias: ConcurrentHashMap<String, Long>
 ): List<Recuento> {
 
     val pool = Executors.newFixedThreadPool(hilos)
@@ -91,7 +90,7 @@ fun main() {
     println("Núcleos: ${Runtime.getRuntime().availableProcessors()}")
 
     for (n in listOf(1, 2, 4, 8)) {
-        val frecuencias = HashMap<String, Long>()
+        val frecuencias = ConcurrentHashMap<String, Long>()
         lateinit var r: List<Recuento>           // se asigna dentro de measureTime
         val t = measureTime { r = procesar(ficheros, n, frecuencias) }
 
